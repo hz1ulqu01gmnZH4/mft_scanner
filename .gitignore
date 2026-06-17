@@ -1,0 +1,23 @@
+# Build output
+bin/
+obj/
+
+# IDE/user-local files
+.vs/
+.vscode/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# Test/coverage output
+TestResults/
+coverage/
+*.coverage
+*.coveragexml
+
+# Logs and local diagnostic dumps
+*.log
+mft-debug*.zip
+files.csv
+files.tsv
