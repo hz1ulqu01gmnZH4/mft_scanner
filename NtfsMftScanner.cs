@@ -13,12 +13,26 @@ internal sealed class NtfsMftScanner(NtfsVolume volume)
         var extensionRecordsByBase = new Dictionary<ulong, List<MftRecord>>();
         var recordBytes = new byte[volume.FileRecordSize];
         long badRecordCount = 0;
+        long emptyRecordCount = 0;
 
         for (long recordNumber = 0; recordNumber < recordCount; recordNumber++)
         {
             try
             {
                 volume.ReadMftRecord(recordNumber, recordBytes);
+
+                if (!MftRecordParser.HasFileSignature(recordBytes, out string signature))
+                {
+                    emptyRecordCount++;
+                    if (options.Verbose)
+                    {
+                        Console.Error.WriteLine(
+                            $"Skipping MFT record {recordNumber}: unused slot (signature '{signature}', not 'FILE').");
+                    }
+
+                    continue;
+                }
+
                 MftRecord record = MftRecordParser.Parse(recordNumber, recordBytes, volume.BytesPerSector);
 
                 if (!record.InUse)
@@ -69,6 +83,7 @@ internal sealed class NtfsMftScanner(NtfsVolume volume)
 
         var pathBuilder = new PathBuilder(volume.DisplayRoot, records);
         var entries = new List<FileSystemEntry>();
+        long unresolvedRecordCount = 0;
 
         foreach ((ulong recordNumber, MftRecord record) in records.OrderBy(static item => item.Key))
         {
@@ -83,13 +98,43 @@ internal sealed class NtfsMftScanner(NtfsVolume volume)
                 continue;
             }
 
-            long size = ResolveSize(record, extensionRecordsByBase);
+            long size;
+            try
+            {
+                size = ResolveSize(record, extensionRecordsByBase);
+            }
+            catch (InvalidDataException ex)
+            {
+                unresolvedRecordCount++;
+                if (options.Verbose)
+                {
+                    Console.Error.WriteLine($"Skipping MFT record {recordNumber}: {ex.Message}");
+                }
+
+                continue;
+            }
 
             foreach (FileNameAttribute name in names)
             {
-                string path = recordNumber == 5
-                    ? volume.DisplayRoot
-                    : pathBuilder.BuildPath(record, name);
+                string path;
+                try
+                {
+                    path = recordNumber == 5
+                        ? volume.DisplayRoot
+                        : pathBuilder.BuildPath(record, name);
+                }
+                catch (InvalidDataException ex)
+                {
+                    unresolvedRecordCount++;
+                    if (options.Verbose)
+                    {
+                        Console.Error.WriteLine(
+                            $"Skipping name '{name.Name}' of MFT record {recordNumber}: {ex.Message}");
+                    }
+
+                    continue;
+                }
+
                 entries.Add(new FileSystemEntry(path, size, record.IsDirectory, recordNumber));
             }
         }
@@ -97,7 +142,9 @@ internal sealed class NtfsMftScanner(NtfsVolume volume)
         return new ScanResult(
             entries,
             recordCount,
-            badRecordCount);
+            badRecordCount,
+            unresolvedRecordCount,
+            emptyRecordCount);
     }
 
     private static IReadOnlyList<FileNameAttribute> SelectDisplayNames(MftRecord record)
@@ -220,4 +267,6 @@ internal sealed record FileSystemEntry(string Path, long Size, bool IsDirectory,
 internal sealed record ScanResult(
     IReadOnlyList<FileSystemEntry> Entries,
     long RecordCount,
-    long BadRecordCount);
+    long BadRecordCount,
+    long UnresolvedRecordCount,
+    long EmptyRecordCount);

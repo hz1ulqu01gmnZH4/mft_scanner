@@ -181,6 +181,24 @@ internal static class MftRecordParser
 {
     private const uint FileSignature = 0x454C4946;
 
+    /// <summary>
+    /// Returns true when the record begins with the NTFS "FILE" signature. Records below the
+    /// $MFT high-water mark that have never been allocated (or were freed and zeroed) carry a
+    /// zero or other non-"FILE" signature; callers skip those rather than treating them as files.
+    /// </summary>
+    public static bool HasFileSignature(ReadOnlySpan<byte> recordBytes, out string signature)
+    {
+        if (recordBytes.Length < 4)
+        {
+            signature = string.Empty;
+            return false;
+        }
+
+        uint value = BinaryPrimitives.ReadUInt32LittleEndian(recordBytes[..4]);
+        signature = FormatSignature(value);
+        return value == FileSignature;
+    }
+
     public static MftRecord Parse(long recordNumber, byte[] recordBytes, int bytesPerSector)
     {
         ArgumentNullException.ThrowIfNull(recordBytes);

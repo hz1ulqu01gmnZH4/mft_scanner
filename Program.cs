@@ -44,6 +44,19 @@ internal static class Program
                     $"Warning: skipped {result.BadRecordCount:N0} invalid MFT records because --skip-bad-records was set.");
             }
 
+            if (result.UnresolvedRecordCount > 0)
+            {
+                Console.Error.WriteLine(
+                    $"Warning: skipped {result.UnresolvedRecordCount:N0} records with no resolvable size or path" +
+                    (options.Verbose ? "." : " (run with --verbose to see each one)."));
+            }
+
+            if (options.Verbose && result.EmptyRecordCount > 0)
+            {
+                Console.Error.WriteLine(
+                    $"Note: {result.EmptyRecordCount:N0} MFT records were unused slots (no 'FILE' signature).");
+            }
+
             Console.Error.WriteLine(
                 $"Scanned {result.RecordCount:N0} MFT records and emitted {result.Entries.Count:N0} paths.");
             return 0;

@@ -16,6 +16,8 @@ internal sealed class CommandLineOptions
 
     public bool SkipBadRecords { get; init; }
 
+    public bool Verbose { get; init; }
+
     public long? MaxRecords { get; init; }
 
     public string? DumpMftDebugPath { get; init; }
@@ -26,6 +28,7 @@ internal sealed class CommandLineOptions
         bool includeDirectories = false;
         bool csv = false;
         bool skipBadRecords = false;
+        bool verbose = false;
         long? maxRecords = null;
         string? dumpMftDebugPath = null;
 
@@ -42,6 +45,10 @@ internal sealed class CommandLineOptions
                     break;
                 case "--skip-bad-records":
                     skipBadRecords = true;
+                    break;
+                case "--verbose":
+                case "-v":
+                    verbose = true;
                     break;
                 case "--max-records":
                     if (++i >= args.Length)
@@ -99,6 +106,7 @@ internal sealed class CommandLineOptions
             IncludeDirectories = includeDirectories,
             Csv = csv,
             SkipBadRecords = skipBadRecords,
+            Verbose = verbose,
             MaxRecords = maxRecords,
             DumpMftDebugPath = dumpMftDebugPath
         };
@@ -107,13 +115,14 @@ internal sealed class CommandLineOptions
     public static void PrintUsage(TextWriter writer)
     {
         writer.WriteLine("Usage:");
-        writer.WriteLine("  MftScanner <drive-or-volume> [--include-dirs] [--csv] [--skip-bad-records] [--max-records N]");
+        writer.WriteLine("  MftScanner <drive-or-volume> [--include-dirs] [--csv] [--skip-bad-records] [--verbose] [--max-records N]");
         writer.WriteLine("  MftScanner <drive-or-volume> --dump-mft-debug <output.zip>");
         writer.WriteLine();
         writer.WriteLine("Examples:");
         writer.WriteLine("  MftScanner C:");
         writer.WriteLine("  MftScanner \\\\.\\C: --csv > files.csv");
         writer.WriteLine("  MftScanner C: --include-dirs --skip-bad-records");
+        writer.WriteLine("  MftScanner C: --verbose > files.tsv");
         writer.WriteLine("  MftScanner C: --dump-mft-debug mft-debug.zip");
         writer.WriteLine();
         writer.WriteLine("Notes:");
